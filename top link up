@@ -1,0 +1,80 @@
+import { initializeApp } from "firebase/app";
+import { getAuth } from "firebase/auth";
+import { getFirestore } from "firebase/firestore";
+
+const firebaseConfig = {
+  apiKey: "YOUR_API_KEY",
+  authDomain: "YOUR_PROJECT.firebaseapp.com",
+  projectId: "YOUR_PROJECT_ID",
+  storageBucket: "YOUR_PROJECT.appspot.com",
+  messagingSenderId: "YOUR_ID",
+  appId: "YOUR_APP_ID"
+};
+
+const app = initializeApp(firebaseConfig);
+export const auth = getAuth(app);
+export const db = getFirestore(app);import { auth, db } from "./firebaseConfig";
+import { createUserWithEmailAndPassword } from "firebase/auth";
+import { doc, setDoc } from "firebase/firestore";
+
+export const signUpUser = async (email, password, name, role) => {
+  try {
+    const res = await createUserWithEmailAndPassword(auth, email, password);
+    const user = res.user;
+
+    // Save user profile to Firestore
+    await setDoc(doc(db, "users", user.uid), {
+      uid: user.uid,
+      name,
+      email,
+      role, // 'tourist' or 'host'
+      createdAt: new Date(),
+    });
+    alert("Account created successfully!");
+  } catch (err) {
+    alert(err.message);
+  }
+};import React, { useState, useEffect } from "react";
+import { db } from "./firebaseConfig";
+import { collection, query, where, getDocs } from "firebase/firestore";
+
+function App() {
+  const [hosts, setHosts] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  // Fetch all registered Hosts from the database
+  useEffect(() => {
+    const fetchHosts = async () => {
+      const q = query(collection(db, "users"), where("role", "==", "host"));
+      const querySnapshot = await getDocs(q);
+      const hostData = querySnapshot.docs.map(doc => doc.data());
+      setHosts(hostData);
+      setLoading(false);
+    };
+    fetchHosts();
+  }, []);
+
+  return (
+    <div style={{ padding: "20px", fontFamily: "sans-serif" }}>
+      <h1>🌍 Tourist Link-Up</h1>
+      <p>Connect with hosts around the world.</p>
+      
+      <div className="host-list" style={{ display: "grid", gap: "15px" }}>
+        {loading ? <p>Loading hosts...</p> : hosts.map((host) => (
+          <div key={host.uid} style={{ border: "1px solid #ddd", padding: "15px", borderRadius: "8px" }}>
+            <h3>{host.name}</h3>
+            <p>Role: <b>{host.role.toUpperCase()}</b></p>
+            <button 
+              onClick={() => window.location.href = `mailto:${host.email}`}
+              style={{ background: "#007bff", color: "white", border: "none", padding: "10px", borderRadius: "5px", cursor: "pointer" }}
+            >
+              Contact Host
+            </button>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export default App;
